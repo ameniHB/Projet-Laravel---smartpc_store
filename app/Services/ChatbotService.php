@@ -28,6 +28,10 @@ class ChatbotService
             ]
         );
 
+        if ($userId !== null && $conversation->user_id === null) {
+            $conversation->update(['user_id' => $userId]);
+        }
+
         ChatMessage::create([
             'conversation_id' => $conversation->id,
             'sender' => 'user',

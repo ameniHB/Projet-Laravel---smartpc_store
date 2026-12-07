@@ -34,12 +34,10 @@
                 </div>
 
                 <div class="offcanvas-body d-flex flex-column p-3">
-                    <a href="{{ route('admin.product.index') }}"
-                        class="d-none d-md-block link-light text-decoration-none fs-5 fw-semibold mb-4">
-                        Administration
-                    </a>
+                    <span class="d-none d-md-block text-white fs-5 fw-semibold mb-4">Administration</span>
                     <div class="text-uppercase text-secondary small fw-semibold mb-2">Catalogue</div>
                     <nav class="nav nav-pills flex-column gap-2" aria-label="Navigation principale">
+                        @can('category.manage')
                         <a href="{{ route('admin.category.index') }}"
                             @class([
                                 'nav-link',
@@ -48,6 +46,8 @@
                             ])>
                             Catégories
                         </a>
+                        @endcan
+                        @can('product.manage')
                         <a href="{{ route('admin.product.index') }}"
                             @class([
                                 'nav-link',
@@ -56,7 +56,26 @@
                             ])>
                             Produits
                         </a>
+                        @endcan
+                        @can('order.view')
+                        <a href="{{ route('admin.order.index') }}"
+                            @class([
+                                'nav-link',
+                                'text-white',
+                                'active' => request()->routeIs('admin.order.*'),
+                            ])>
+                            Commandes
+                        </a>
+                        @endcan
                     </nav>
+
+                    <div class="mt-auto pt-4 border-top border-secondary d-flex flex-column gap-2">
+                        <a href="{{ route('product.index') }}" class="link-light small">← Retour à la boutique</a>
+                        <span class="small text-secondary">{{ auth()->user()?->name }}</span>
+                        <x-form :action="route('logout')">
+                            <button type="submit" class="btn btn-sm btn-outline-light w-100">Se déconnecter</button>
+                        </x-form>
+                    </div>
                 </div>
             </aside>
 

@@ -1,58 +1,78 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SmartPC Store
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Boutique en ligne de matériel informatique (Laravel 13 / PHP 8.3, projet 2 GLID). Elle comprend :
 
-## About Laravel
+- deux vitrines (`/` et `/catalogue` avec filtres) et une fiche produit détaillée ;
+- un **assistant IA** (`/chatbot`) qui recommande des produits du catalogue ;
+- l'**authentification** Laravel Fortify : inscription, connexion, mot de passe oublié, double authentification (TOTP), clés d'accès (passkeys) ;
+- des **rôles et permissions** (spatie/laravel-permission) qui protègent le back-office ;
+- un espace **Mon compte** (profil, mot de passe, 2FA, clés d'accès) ;
+- un **panier** : en session pour les invités, en base pour les utilisateurs connectés, avec fusion à la connexion ;
+- des **commandes** payées uniquement **en espèces à la livraison**, suivies par le client (« Mes commandes ») et gérées dans le back-office.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Les prix sont affichés en dinars tunisiens (DT) et l'interface est en français.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Installation
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Prérequis : PHP 8.3 (avec `pdo_mysql`, et `pdo_sqlite` pour les tests), Composer, Node.js, MySQL (Laragon).
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+cp .env.example .env            # puis renseigner DB_DATABASE (par défaut : mon_sitev13)
+php artisan key:generate
+php artisan migrate:fresh --seed
+php artisan storage:link        # images des produits
+npm install
+npm run build
+composer run dev                # serveur + Vite
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Pour l'assistant IA, `OPENAI_API_KEY` est facultative : sans clé, les critères sont extraits localement.
 
-## Contributing
+## Comptes de démonstration
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Créés par `php artisan db:seed` (`DemoUserSeeder`). Le mot de passe de tous les comptes est **`password`**.
 
-## Code of Conduct
+| E-mail | Rôle | Droits |
+|---|---|---|
+| `admin@smartpc.test` | admin | toutes les permissions |
+| `manager@smartpc.test` | manager | `category.manage`, `product.manage`, `order.view`, `order.manage` |
+| `support@smartpc.test` | support | `order.view`, `review.moderate` |
+| `customer@smartpc.test` | customer | aucun droit d'administration |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Chaque nouvel inscrit reçoit le rôle `customer`.
 
-## Security Vulnerabilities
+## Commandes et paiement
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+1. Le client remplit son panier puis clique sur « Passer la commande » (connexion requise).
+2. Il saisit son adresse de livraison ; le seul mode de paiement est **espèces à la livraison**.
+3. La commande est créée « En attente de confirmation », le stock est réservé et le panier vidé.
+4. Le client suit ses commandes dans « Mes commandes » et peut annuler tant qu'elle est en attente.
+5. Dans le back-office, le statut avance : en attente → confirmée → expédiée → livrée. « Livrée » enregistre l'encaissement des espèces. Une annulation (avant livraison) remet le stock.
 
-## License
+La livraison est gratuite et les prix des lignes sont figés au moment de la commande.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Back-office
+
+| Page | Permission |
+|---|---|
+| `/admin/products` | `product.manage` |
+| `/admin/categories` (liste, fiche avec statistiques et produits) | `category.manage` |
+| `/admin/orders` (consultation) | `order.view` |
+| Changement de statut d'une commande | `order.manage` |
+
+Les autres utilisateurs reçoivent une page 403.
+
+## Tests
+
+Les tests (Pest) tournent sur SQLite en mémoire :
+
+```bash
+php artisan test --compact
+php artisan test --compact tests/Feature/CartTest.php
+php artisan test --compact --filter="merges the guest cart"
+```
+
+Si `pdo_sqlite` n'est pas activé dans le `php.ini` de Laragon, décommentez `extension=pdo_sqlite` (sinon les tests échouent avec « could not find driver »).
+
+Formatage du code : `vendor/bin/pint --dirty`.

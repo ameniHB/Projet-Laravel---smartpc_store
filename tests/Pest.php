@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,4 +49,14 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * Crée un utilisateur avec le rôle donné (les rôles et permissions sont créés au besoin).
+ */
+function userWithRole(string $role): User
+{
+    test()->seed(RolePermissionSeeder::class);
+
+    return User::factory()->create()->assignRole($role);
 }

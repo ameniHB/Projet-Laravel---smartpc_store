@@ -2,32 +2,38 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
-use App\Models\Product;
 use App\Models\Category;
+use App\Models\Product;
+use Illuminate\Database\Seeder;
 
 class ProductSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
+     * Crée les accessoires de démonstration, en stock (idempotent).
      */
     public function run(): void
     {
-        //
-        $category_clavier=Category::where('name','Claviers')->first();
-        $category_souris=Category::where('name','Souris')->first();
-        $category_ecran=Category::where('name','Ecrans')->first();
-        $products=[
-            ['name'=>'Clavier Logitech','price'=>50,'category_id'=>$category_clavier->id],
-            ['name'=>'Clavier Razer','price'=>100,'category_id'=>$category_clavier->id],
-            ['name'=>'Souris Logitech','price'=>30,'category_id'=>$category_souris->id],
-            ['name'=>'Souris Razer','price'=>80,'category_id'=>$category_souris->id],
-            ['name'=>'Ecran Samsung','price'=>200,'category_id'=>$category_ecran->id],
-            ['name'=>'Ecran LG','price'=>250,'category_id'=>$category_ecran->id],
+        $categoryIds = Category::whereIn('name', ['Claviers', 'Souris', 'Ecrans'])->pluck('id', 'name');
+
+        $products = [
+            ['name' => 'Clavier Logitech', 'price' => 50, 'category' => 'Claviers'],
+            ['name' => 'Clavier Razer', 'price' => 100, 'category' => 'Claviers'],
+            ['name' => 'Souris Logitech', 'price' => 30, 'category' => 'Souris'],
+            ['name' => 'Souris Razer', 'price' => 80, 'category' => 'Souris'],
+            ['name' => 'Ecran Samsung', 'price' => 200, 'category' => 'Ecrans'],
+            ['name' => 'Ecran LG', 'price' => 250, 'category' => 'Ecrans'],
         ];
-        foreach($products as $product){
-            Product::create($product);
+
+        foreach ($products as $product) {
+            Product::updateOrCreate(
+                ['name' => $product['name']],
+                [
+                    'price' => $product['price'],
+                    'stock' => 10,
+                    'product_type' => 'accessory',
+                    'category_id' => $categoryIds[$product['category']],
+                ],
+            );
         }
     }
 }

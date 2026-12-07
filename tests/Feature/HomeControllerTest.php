@@ -6,7 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('displays the available products on the public product pages', function (string $url) {
+it('displays the available products on the public product pages', function (string $routeName) {
     $category = Category::create(['name' => 'Claviers']);
     Product::create([
         'name' => 'Clavier mécanique',
@@ -16,20 +16,31 @@ it('displays the available products on the public product pages', function (stri
         'category_id' => $category->id,
     ]);
 
-    $this->get($url)
+    $this->get(route($routeName))
         ->assertOk()
         ->assertSee('Clavier mécanique')
         ->assertSee('Claviers')
         ->assertSee('Clavier filaire')
-        ->assertSee('50,00 €')
+        ->assertSee('50,000 DT')
         ->assertSee('En stock');
 })->with([
-    'legacy product URL' => '/product',
-    'products index URL' => '/products',
+    'vitrine' => 'product.index',
+    'catalogue' => 'catalogue.index',
 ]);
 
 it('shows an empty state when no products are available', function () {
     $this->get(route('product.index'))
         ->assertOk()
-        ->assertSee("Aucun produit n'est disponible pour le moment.");
+        ->assertSee("Aucun produit n'est disponible pour le moment.", false);
 });
+
+it('displays a product detail page with its specifications', function (string $routeName) {
+    $product = Product::factory()->create(['name' => 'Lenovo LOQ 15', 'price' => 2350]);
+    $product->specifications()->create(['specification_name' => 'RAM', 'specification_value' => '16', 'specification_unit' => 'Go']);
+
+    $this->get(route($routeName, $product))
+        ->assertOk()
+        ->assertSee('Lenovo LOQ 15')
+        ->assertSee('2 350,000 DT')
+        ->assertSee('16 Go');
+})->with(['product.show', 'catalogue.show']);

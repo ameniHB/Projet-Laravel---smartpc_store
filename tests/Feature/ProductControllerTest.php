@@ -3,10 +3,16 @@
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
 describe('admin product management', function () {
+    beforeEach(function () {
+        $this->actingAs(userWithRole('manager'));
+    });
+
     it('lists products with their categories', function () {
         $category = Category::create(['name' => 'Keyboards']);
         Product::create([
@@ -31,27 +37,28 @@ describe('admin product management', function () {
     });
 
     it('creates a product with valid details', function () {
+        Storage::fake('public');
         $category = Category::create(['name' => 'Keyboards']);
 
         $this->post(route('admin.product.store'), [
             'name' => 'Mechanical Keyboard',
             'description' => 'A wired keyboard',
-            'image' => 'keyboard.png',
+            'image' => UploadedFile::fake()->image('keyboard.png'),
             'price' => '50.00',
             'stock' => '3',
             'category_id' => $category->id,
         ])
             ->assertRedirect(route('admin.product.index'))
-            ->assertSessionHas('success', 'Product created successfully!');
+            ->assertSessionHas('success', 'Le produit a été créé avec succès.');
 
         $this->assertDatabaseHas('products', [
             'name' => 'Mechanical Keyboard',
             'description' => 'A wired keyboard',
-            'image' => 'keyboard.png',
             'price' => '50.00',
             'stock' => 3,
             'category_id' => $category->id,
         ]);
+        Storage::disk('public')->assertExists(Product::firstOrFail()->image);
     });
 
     it('rejects a product without required fields', function () {
@@ -82,6 +89,7 @@ describe('admin product management', function () {
     });
 
     it('updates a product with valid details', function () {
+        Storage::fake('public');
         $category = Category::create(['name' => 'Keyboards']);
         $product = Product::create([
             'name' => 'Mechanical Keyboard',
@@ -93,19 +101,18 @@ describe('admin product management', function () {
         $this->put(route('admin.product.update', $product), [
             'name' => 'Mechanical Keyboard',
             'description' => 'A gaming keyboard',
-            'image' => 'gaming-keyboard.png',
+            'image' => UploadedFile::fake()->image('gaming-keyboard.png'),
             'price' => '75.00',
             'stock' => '5',
             'category_id' => $category->id,
         ])
             ->assertRedirect(route('admin.product.index'))
-            ->assertSessionHas('success', 'Product updated successfully!');
+            ->assertSessionHas('success', 'Le produit a été modifié avec succès.');
 
         $this->assertDatabaseHas('products', [
             'id' => $product->id,
             'name' => 'Mechanical Keyboard',
             'description' => 'A gaming keyboard',
-            'image' => 'gaming-keyboard.png',
             'price' => '75.00',
             'stock' => 5,
             'category_id' => $category->id,
@@ -148,7 +155,7 @@ describe('admin product management', function () {
 
         $this->delete(route('admin.product.destroy', $product))
             ->assertRedirect(route('admin.product.index'))
-            ->assertSessionHas('success', 'Product deleted successfully!');
+            ->assertSessionHas('success', 'Le produit a été supprimé avec succès.');
 
         $this->assertDatabaseMissing('products', ['id' => $product->id]);
     });

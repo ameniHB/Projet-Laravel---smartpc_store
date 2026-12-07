@@ -183,6 +183,8 @@
                                     {{ $product->stock > 0 ? 'En stock' : 'Indisponible' }}
                                 </span>
                             </div>
+
+                            <x-add-to-cart :product="$product" class="mt-3" />
                         </div>
                     </article>
                 </div>
