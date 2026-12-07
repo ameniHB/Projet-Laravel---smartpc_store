@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 class CategoryController extends Controller
@@ -14,8 +15,9 @@ class CategoryController extends Controller
     public function index()
     {
         //
-        $categories=Category::latest()->paginate(10);
-        return view('admin.categories.index',compact('categories'));
+        $categories = Category::latest()->paginate(10);
+
+        return view('admin.categories.index', compact('categories'));
 
     }
 
@@ -34,19 +36,28 @@ class CategoryController extends Controller
     public function store(Request $request)
     {
         //
-        $request->validate(['name'=>'required|unique:categories,name']);
-        $data=$request->all();
+        $request->validate(['name' => 'required|unique:categories,name']);
+        $data = $request->all();
         Category::create($data);
-        return to_route('admin.category.index')->with('success','Category created successfully!');
+
+        return to_route('admin.category.index')->with('success', 'La catégorie a été créée avec succès.');
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(Category $category)
+    public function show(Category $category): View
     {
-        //
-        return view('admin.categories.show',compact('category'));
+        $products = $category->products()->with('brand')->orderBy('name')->paginate(15);
+
+        $stats = [
+            'products' => $category->products()->count(),
+            'available' => $category->products()->available()->count(),
+            'stock' => (int) $category->products()->sum('stock'),
+            'stock_value' => (float) $category->products()->selectRaw('COALESCE(SUM(price * stock), 0) as value')->value('value'),
+        ];
+
+        return view('admin.categories.show', compact('category', 'products', 'stats'));
     }
 
     /**
@@ -55,7 +66,7 @@ class CategoryController extends Controller
     public function edit(Category $category)
     {
         //
-        return view('admin.categories.edit',compact('category'));
+        return view('admin.categories.edit', compact('category'));
 
     }
 
@@ -65,11 +76,11 @@ class CategoryController extends Controller
     public function update(Request $request, Category $category)
     {
         //
-        $request->validate(['name'=>'required|unique:categories,name,'.$category->id]);
-        $data=$request->all();
+        $request->validate(['name' => 'required|unique:categories,name,'.$category->id]);
+        $data = $request->all();
         $category->update($data);
-        return to_route('admin.category.index')->with('success','La categorie est modifiée avec success!');
 
+        return to_route('admin.category.index')->with('success', 'La catégorie a été modifiée avec succès.');
 
     }
 
@@ -80,6 +91,7 @@ class CategoryController extends Controller
     {
         //
         $category->delete();
-        return to_route('admin.category.index')->with('success','LA catégorie est supprimée avec success');
+
+        return to_route('admin.category.index')->with('success', 'La catégorie a été supprimée avec succès.');
     }
 }

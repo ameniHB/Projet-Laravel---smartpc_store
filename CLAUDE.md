@@ -1,3 +1,53 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+# SmartPC Store — project notes
+
+Laravel 13 / PHP 8.3 school project (2 GLID): a PC hardware e-commerce store with Fortify authentication, spatie roles/permissions, a protected admin back-office, a cart and a French-language recommendation chatbot. UI is Bootstrap 5 (CDN) in Blade. UI text, flash messages, comments and PHPDoc are in French (`APP_LOCALE=fr`, `lang/fr`); prices are in Tunisian dinars, displayed as `number_format($price, 3, ',', ' ') . ' DT'`. Runs locally under Laragon (MySQL, see `.env.example`).
+
+## Commands
+
+- First-time setup: `composer run setup`; then `php artisan migrate:fresh --seed` (roles, demo users, catalogue — all seeders are idempotent)
+- Dev server + Vite: `composer run dev`
+- Tests: `php artisan test --compact`; single file `php artisan test --compact tests/Feature/CartTest.php`; single test `--filter="merges the guest cart"`
+- Format: `vendor/bin/pint --dirty --format agent`
+
+Tests run on in-memory SQLite (`phpunit.xml`), while dev uses MySQL — raw SQL (e.g. `whereRaw('LOWER(...)')` in `ProductService`) must stay portable across both. Laragon's PHP 8.3 does not enable `pdo_sqlite` by default; without it every DB test fails with "could not find driver".
+
+## Architecture
+
+- **Two parallel storefronts.** `HomeController::ProductList/ProductDetail` (routes `/`, `products/{product}`, names `product.*`) is the older simple listing; `ProductController` (`/catalogue`, names `catalogue.*`) is the filtered catalogue. Both render `products/index` and `products/show`, but pass different variables (`catalogue` also passes `categories`, `brands`, `criteria`) — keep the views tolerant of both.
+- **Auth (Fortify)**: features in `config/fortify.php` (registration, password reset, profile/password update, 2FA with confirm + confirmPassword, passkeys; email verification off). Views are wired in `FortifyServiceProvider` to `resources/views/auth/*`, built from the Blade components `x-auth-card`, `x-form`, `x-input` (supports error `bag`), `x-button`, `x-checkbox`; `components/passkey-script` is a dependency-free WebAuthn client. `AccountController` + `account/show` is the "Mon compte" page (profile, password, 2FA, passkeys); Fortify status strings are mapped to French messages in that view.
+- **Roles (spatie)**: `RolePermissionSeeder` holds the permission/role matrix (`admin` = all; `manager` = category/product manage + order.view + order.manage; `support` = order.view + review.moderate; `customer` = none). `CreateNewUser` assigns `User::CUSTOMER_ROLE` with `Role::findOrCreate`, so registration works even on an unseeded DB. Middleware aliases `role`/`permission`/`role_or_permission` are registered in `bootstrap/app.php`.
+- **Admin** (`admin.` prefix, `auth` + `permission:category.manage` / `permission:product.manage` / `permission:order.view`, and `permission:order.manage` on `admin.order.update-status`): resource controllers in `app/Http/Controllers/Admin` with singular route names `admin.category.*` / `admin.product.*`; views in `resources/views/admin/`. Header and admin sidebar links are gated with `@can`. `resources/views/errors/403.blade.php` is the French 403 page.
+- **Cart** (`CartController` → `CartService`): guests keep `[product_id => qty]` in the session key `cart`; logged-in users use `Cart`/`CartItem` rows. A `Login` event listener in `AppServiceProvider` merges the session cart into the DB cart (capped by stock, unavailable products dropped). `AddToCartRequest::after()` checks `Product::isPurchasable()` and that cart qty + requested qty ≤ stock. The header count comes from a `View::composer('header')`. Reusable button: `<x-add-to-cart :product="$product" [with-quantity] />`.
+- **Orders / checkout** (`OrderService`, auth required): cash on delivery is the only payment method (`Payment::METHOD_CASH_ON_DELIVERY`, enforced by `CheckoutRequest`). `placeOrder()` runs in a transaction with `lockForUpdate`, re-checks availability/stock (errors under the `cart` key), freezes `unit_price` on `order_product`, decrements stock, creates a pending `Payment`, saves the default `Address`, then clears the cart. Statuses and allowed transitions are constants on `Order` (`STATUS_TRANSITIONS`); `changeStatus()` marks the payment paid on `delivered` and restocks + cancels the payment on `cancelled`. Customers see only their own orders (`OrderPolicy`, 404 otherwise) and may cancel only while pending. The shipping address is stored on the order itself (`shipping_*` columns).
+- **Chatbot** (`/chatbot`, open to guests; `POST /chatbot/message` is `throttle:20,1`):
+  - `ChatbotController::send` validates via `SendChatMessageRequest` and returns JSON (`reply`, `criteria`, `recommendations[]` with `id`, `name`, `price`, `price_formatted`, `image_url`, `score`, `reason`, `url`, `add_to_cart_url`); non-JSON posts redirect back to the page (no-JS fallback). The page script is `resources/js/chatbot.js` (Vite input, loaded only on that page via `@push('head')`); the server-rendered card `chatbot/partials/recommendation` and the JS card builder must stay in sync.
+  - Conversation ownership: guests are keyed by a UUID in session (`ChatbotController::SESSION_KEY`), not the session ID, so it survives login regeneration. The `Login` listener in `AppServiceProvider` attaches that guest conversation to the user. Logged-in users always see their own latest conversation (`whereBelongsTo`); guests only see conversations with `user_id = null`.
+  - `ChatbotService::handleMessage()` stores the user message, criteria, `ProductRecommendation` rows and the assistant reply.
+  - `OpenAIService`: every API call goes through `chatCompletion()`, which returns null (and logs a warning) when there is no key, on connection errors or on any non-2xx status; callers then use `fallbackCriteria()` (regex + synonyms: budget in DT, RAM/storage, laptop/pc/component, RTX/GTX, gaming/programmation/montage…) and a locally built reply. `NO_MATCH_REPLY` is the "Aucun produit correspondant…" message.
+  - `ProductRecommendationService::recommend()` only considers available products (`status`, `stock > 0`) and scores them out of 100 (budget 30, CPU 20, RAM 20, storage 15, GPU/usage 15). Products above 115 % of `max_price` are dropped, and when the type/brand/keyword filters match nothing, only products satisfying at least one criterion are kept — so an unmatched request yields no recommendation instead of the whole catalogue.
+  - Tests set `services.openai.key` to null and use `Http::preventStrayRequests()` / `Http::fake()`; `TestCase` calls `withoutVite()`.
+- **Schema evolution:** the original course tables were extended in the `2026_11_28_*` migrations (brands, sku, `product_type`, `status`, specifications, images, carts, payments, reviews, addresses, chatbot tables) and `2026_12_06_*` (2FA columns, passkeys, permission tables, checkout columns on `orders` + `order_product.unit_price`). Never edit old migrations; add new ones, guarding with `Schema::hasColumn` when altering existing tables.
+- **Leftover course exercises** remain in `HomeController` and its views (`about`, `contact`, `category`, `user`, `article`, `home`) and are kept on purpose.
+
+## Testing conventions
+
+- Feature tests use `RefreshDatabase` per file and factories (`ProductFactory` has `outOfStock()` / `inactive()` states).
+- `userWithRole('manager')` (in `tests/Pest.php`) seeds roles and returns a user with that role — use it for anything behind `/admin`.
+- Demo accounts (`{admin,manager,support,customer}@smartpc.test`, password `password`) come from `DemoUserSeeder`.
+
+## Gotchas
+
+- `notes` view is referenced but missing (`HomeController::moyenne`, unrouted).
+- `products.category_id` and `order_product.product_id` cascade on delete: deleting a category deletes its products, and deleting a product removes it from past orders (order totals stay correct, but lines disappear). Prefer deactivating a product (`status = false`) over deleting it.
+- Pest datasets: a test parameter typed `Closure` receives the dataset closure as-is (it is not invoked), so don't wrap it in an extra `fn () =>`.
+- Passkeys derive the relying party from `APP_URL`; it must match the host opened in the browser.
+- `npm run build` needs network access: the `laravel:fonts` plugin in `vite.config.js` downloads Bunny fonts at build time. `resources/css/app.css` is Tailwind and is not loaded by the Bootstrap layout — don't add it to `layouts/template`.
+- `CategoryController` still validates inline (no FormRequest), unlike products.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 

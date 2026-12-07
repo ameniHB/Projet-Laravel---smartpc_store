@@ -9,7 +9,6 @@ use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -49,14 +48,14 @@ class ProductController extends Controller
         //     'category_id' => ['required', 'integer', 'exists:categories,id'],
         // ]);
 
-        $data=$request->validated();
-        if($request->hasFile('image')){
-            $data['image'] = $request->file('image')->store('products','public');
+        $data = $request->validated();
+        if ($request->hasFile('image')) {
+            $data['image'] = $request->file('image')->store('products', 'public');
         }
 
         Product::create($data);
 
-        return to_route('admin.product.index')->with('success', 'Product created successfully!');
+        return to_route('admin.product.index')->with('success', 'Le produit a été créé avec succès.');
     }
 
     /**
@@ -92,16 +91,16 @@ class ProductController extends Controller
         //     'stock' => ['sometimes', 'required', 'integer', 'min:0'],
         //     'category_id' => ['required', 'integer', 'exists:categories,id'],
         // ]);
-        $validated=$request->validated();
-         if($request->hasFile('image')){
-            if($product->image){
+        $validated = $request->validated();
+        if ($request->hasFile('image')) {
+            if ($product->image) {
                 Storage::disk('public')->delete($product->image); // Delete the old image
             }
-            $validated['image'] = $request->file('image')->store('products','public');
+            $validated['image'] = $request->file('image')->store('products', 'public');
         }
         $product->update($validated);
 
-        return to_route('admin.product.index')->with('success', 'Product updated successfully!');
+        return to_route('admin.product.index')->with('success', 'Le produit a été modifié avec succès.');
     }
 
     /**
@@ -109,11 +108,11 @@ class ProductController extends Controller
      */
     public function destroy(Product $product): RedirectResponse
     {
-        if($product->image){
-                Storage::disk('public')->delete($product->image); // Delete the old image
+        if ($product->image) {
+            Storage::disk('public')->delete($product->image); // Delete the old image
         }
         $product->delete();
 
-        return to_route('admin.product.index')->with('success', 'Product deleted successfully!');
+        return to_route('admin.product.index')->with('success', 'Le produit a été supprimé avec succès.');
     }
 }

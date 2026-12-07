@@ -56,9 +56,9 @@
 
 <nav class="navbar navbar-expand-lg navbar-dark site-navbar sticky-top py-3">
     <div class="container">
-        <a class="navbar-brand" href="{{ route('home') }}">
-            <span class="brand-logo">G</span>
-            <span>GLID<span class="text-info">Store</span></span>
+        <a class="navbar-brand" href="{{ route('product.index') }}">
+            <span class="brand-logo">S</span>
+            <span>SmartPC <span class="text-info">Store</span></span>
         </a>
 
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
@@ -82,7 +82,52 @@
                 </li>
             </ul>
 
-            <a class="btn btn-info btn-contact" href="{{ route('contact.create') }}">Contact</a>
+            <div class="d-flex flex-column flex-lg-row align-items-lg-center gap-2">
+                <a class="btn btn-info btn-contact" href="{{ route('contact.create') }}">Contact</a>
+
+                <a class="btn btn-warning btn-contact position-relative" href="{{ route('cart.index') }}" id="header-cart-link">
+                    Panier
+                    <span class="badge rounded-pill text-bg-dark ms-1" aria-label="{{ $cartItemsCount }} article(s) dans le panier">{{ $cartItemsCount }}</span>
+                </a>
+
+                @canany(['product.manage', 'category.manage', 'order.view'])
+                    <div class="dropdown">
+                        <button class="btn btn-outline-info btn-contact dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                            aria-expanded="false">Administration</button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            @can('product.manage')
+                                <li><a class="dropdown-item" href="{{ route('admin.product.index') }}">Produits</a></li>
+                            @endcan
+                            @can('category.manage')
+                                <li><a class="dropdown-item" href="{{ route('admin.category.index') }}">Catégories</a></li>
+                            @endcan
+                            @can('order.view')
+                                <li><a class="dropdown-item" href="{{ route('admin.order.index') }}">Commandes</a></li>
+                            @endcan
+                        </ul>
+                    </div>
+                @endcanany
+
+                @auth
+                    <div class="dropdown">
+                        <button class="btn btn-outline-light btn-contact dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                            aria-expanded="false">{{ auth()->user()->name }}</button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="{{ route('account.show') }}">Mon compte</a></li>
+                            <li><a class="dropdown-item" href="{{ route('orders.index') }}">Mes commandes</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <x-form :action="route('logout')">
+                                    <button type="submit" class="dropdown-item">Se déconnecter</button>
+                                </x-form>
+                            </li>
+                        </ul>
+                    </div>
+                @else
+                    <a class="btn btn-outline-light btn-contact" href="{{ route('login') }}">Connexion</a>
+                    <a class="btn btn-light btn-contact" href="{{ route('register') }}">Inscription</a>
+                @endauth
+            </div>
         </div>
     </div>
 </nav>
